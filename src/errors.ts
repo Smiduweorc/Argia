@@ -26,7 +26,11 @@ export class ArgiaError extends Error {
 	/** One line per failed check, for `nonconformant_store`. */
 	readonly failures: readonly string[];
 
-	constructor(code: ArgiaErrorCode, message: string, ids: { profile?: string; documentId?: string; failures?: readonly string[] } = {}) {
+	constructor(
+		code: ArgiaErrorCode,
+		message: string,
+		ids: { profile?: string; documentId?: string; failures?: readonly string[] } = {},
+	) {
 		super(`argia: ${message}`);
 		this.code = code;
 		this.profile = ids.profile;

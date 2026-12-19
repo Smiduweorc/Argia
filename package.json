@@ -17,7 +17,8 @@
 		}
 	},
 	"engines": {
-		"node": ">=24"
+		"bun": ">=1.5.0",
+		"node": ">=26"
 	},
 	"files": [
 		"dist"
@@ -25,14 +26,17 @@
 	"scripts": {
 		"build": "tsc",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p tests/tsconfig.json",
-		"lint": "eslint .",
-		"lint:fix": "eslint . --fix",
-		"test": "node --import tsx --test \"tests/*.test.ts\"",
+		"lint": "biome check .",
+		"lint:fix": "biome check --write .",
+		"test": "bun run test:bun && bun run test:node",
 		"docs": "typedoc",
 		"changelog": "git-cliff -o CHANGELOG.md",
 		"prepare": "lefthook install",
-		"test:dist": "npm run build && node --test \"tests/dist/*.test.mjs\"",
-		"test:pg": "node --import tsx --test \"tests/integration/*.test.ts\""
+		"test:dist": "bun run build && node --test \"tests/dist/*.test.mjs\"",
+		"test:pg": "node --import tsx --test \"tests/integration/*.test.ts\"",
+		"format": "biome format --write .",
+		"test:bun": "bun test --path-ignore-patterns \"tests/dist/**\" --path-ignore-patterns \"tests/integration/**\"",
+		"test:node": "node --import tsx --test \"tests/*.test.ts\""
 	},
 	"keywords": [
 		"embeddings",
@@ -50,20 +54,20 @@
 		"type": "git",
 		"url": "git+https://github.com/Smiduweorc/Argia.git"
 	},
+	"packageManager": "bun@1.5.0",
 	"devDependencies": {
+		"@biomejs/biome": "^2.6.11",
 		"@commitlint/cli": "^21.3.0",
 		"@commitlint/config-conventional": "^21.3.0",
-		"@eslint/js": "^10.0.1",
 		"@types/node": "^26.6.12",
 		"@types/pg": "^8.23.1",
-		"eslint": "^10.17.0",
 		"fast-check": "^5.0.1",
 		"git-cliff": "^2.14.2",
 		"lefthook": "^2.3.3",
 		"pg": "^8.23.1",
 		"tsx": "^4.23.16",
 		"typedoc": "^0.28.20",
-		"typescript": "^6.0.3",
-		"typescript-eslint": "^8.76.0"
+		"typescript": "npm:@typescript/typescript6@^6.0.2",
+		"typescript7": "npm:typescript@^7.1.2"
 	}
 }

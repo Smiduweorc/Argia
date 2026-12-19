@@ -39,41 +39,70 @@ export interface ConformanceOptions<M, F> {
  * Every point shares one vector and queries ask for 10 hits, so a store
  * holding other rows with that exact vector can push the test rows out.
  */
-export async function checkVectorStore<M, F = unknown>(options: ConformanceOptions<M, F>): Promise<void> {
+export async function checkVectorStore<M, F = unknown>(
+	options: ConformanceOptions<M, F>,
+): Promise<void> {
 	if (typeof options !== "object" || options === null) {
 		throw new ArgiaError("invalid_options", "options are required");
 	}
 	const { store, dimensions, idPrefix, metadata, filter } = options;
-	if (typeof store !== "object" || store === null
-		|| typeof store.upsert !== "function" || typeof store.query !== "function" || typeof store.delete !== "function") {
+	if (
+		typeof store !== "object" ||
+		store === null ||
+		typeof store.upsert !== "function" ||
+		typeof store.query !== "function" ||
+		typeof store.delete !== "function"
+	) {
 		throw new ArgiaError("invalid_options", "store must have upsert, query and delete methods");
 	}
 	if (!Number.isInteger(dimensions) || dimensions < 1) {
-		throw new ArgiaError("invalid_options", `dimensions must be a positive integer (got ${String(dimensions)})`);
+		throw new ArgiaError(
+			"invalid_options",
+			`dimensions must be a positive integer (got ${String(dimensions)})`,
+		);
 	}
 	if (typeof idPrefix !== "string" || idPrefix === "") {
-		throw new ArgiaError("invalid_options", "idPrefix is required; pass a prefix no real document id starts with");
+		throw new ArgiaError(
+			"invalid_options",
+			"idPrefix is required; pass a prefix no real document id starts with",
+		);
 	}
 	if (typeof metadata !== "function") {
-		throw new ArgiaError("invalid_options", "metadata must be a function from a label to your metadata shape");
+		throw new ArgiaError(
+			"invalid_options",
+			"metadata must be a function from a label to your metadata shape",
+		);
 	}
 
 	const vector = Array.from({ length: dimensions }, (_, i) => (i === 0 ? 1 : 0));
-	const point = (id: string, version: number, label: string): Parameters<VectorStore<M, F>["upsert"]>[0][number] =>
-		({ id, version, text: label, metadata: metadata(label), vector });
+	const point = (
+		id: string,
+		version: number,
+		label: string,
+	): Parameters<VectorStore<M, F>["upsert"]>[0][number] => ({
+		id,
+		version,
+		text: label,
+		metadata: metadata(label),
+		vector,
+	});
 	const find = async (id: string): Promise<Hit<M> | undefined> =>
 		(await store.query(vector, 10, filter)).find((hit) => hit.id === id);
 	const failures: string[] = [];
 	const kept = async (check: string, id: string, label: string): Promise<void> => {
 		const hit = await find(id);
 		if (hit === undefined) {
-			failures.push(`${check}: "${id}" is missing from query results; expected the copy labelled "${label}"`);
+			failures.push(
+				`${check}: "${id}" is missing from query results; expected the copy labelled "${label}"`,
+			);
 		} else if (!sameMetadata(hit.metadata, metadata(label))) {
-			failures.push(`${check}: "${id}" came back with ${JSON.stringify(hit.metadata)}; expected ${JSON.stringify(metadata(label))}`);
+			failures.push(
+				`${check}: "${id}" came back with ${JSON.stringify(hit.metadata)}; expected ${JSON.stringify(metadata(label))}`,
+			);
 		}
 	};
 	const gone = async (check: string, id: string): Promise<void> => {
-		if (await find(id) !== undefined) {
+		if ((await find(id)) !== undefined) {
 			failures.push(`${check}: "${id}" is still returned by query after a newer delete`);
 		}
 	};
@@ -103,7 +132,11 @@ export async function checkVectorStore<M, F = unknown>(options: ConformanceOptio
 
 	// Highest first: a store that reads the stored version and writes in two steps lets the last arrival win.
 	const versions = Array.from({ length: 20 }, (_, i) => 20 - i);
-	await Promise.all(versions.map((version) => store.upsert([point(id("concurrent-writes"), version, `v${version}`)])));
+	await Promise.all(
+		versions.map((version) =>
+			store.upsert([point(id("concurrent-writes"), version, `v${version}`)]),
+		),
+	);
 	await kept("concurrent-writes", id("concurrent-writes"), "v20");
 
 	await store.upsert([point(id("concurrent-delete"), 1, "v1")]);
@@ -125,20 +158,31 @@ export async function checkVectorStore<M, F = unknown>(options: ConformanceOptio
 		];
 		const answer: unknown = await store.versions(asked.map(([askedId]) => askedId));
 		if (!Array.isArray(answer) || answer.length !== asked.length) {
-			failures.push(`versions: expected ${asked.length} entries, one per id, got ${JSON.stringify(answer)}`);
+			failures.push(
+				`versions: expected ${asked.length} entries, one per id, got ${JSON.stringify(answer)}`,
+			);
 		} else {
 			asked.forEach(([askedId, expected], i) => {
 				const got = answer[i] as StoredVersion | null | undefined;
-				const same = expected === null ? got === null : got?.version === expected.version && got.deleted === expected.deleted;
+				const same =
+					expected === null
+						? got === null
+						: got?.version === expected.version && got.deleted === expected.deleted;
 				if (!same) {
-					failures.push(`versions: "${askedId}" came back as ${JSON.stringify(got)}; expected ${JSON.stringify(expected)}`);
+					failures.push(
+						`versions: "${askedId}" came back as ${JSON.stringify(got)}; expected ${JSON.stringify(expected)}`,
+					);
 				}
 			});
 		}
 	}
 
 	if (failures.length > 0) {
-		throw new ArgiaError("nonconformant_store", `the store breaks the version contract:\n${failures.join("\n")}`, { failures });
+		throw new ArgiaError(
+			"nonconformant_store",
+			`the store breaks the version contract:\n${failures.join("\n")}`,
+			{ failures },
+		);
 	}
 }
 
@@ -148,11 +192,26 @@ function sameMetadata(a: unknown, b: unknown): boolean {
 	if (a === b || Object.is(a, b)) {
 		return true;
 	}
-	if (typeof a !== "object" || typeof b !== "object" || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) {
+	if (
+		typeof a !== "object" ||
+		typeof b !== "object" ||
+		a === null ||
+		b === null ||
+		Array.isArray(a) !== Array.isArray(b)
+	) {
 		return false;
 	}
 	const aKeys = Object.keys(a);
 	const bKeys = Object.keys(b);
-	return aKeys.length === bKeys.length
-		&& aKeys.every((key) => Object.hasOwn(b, key) && sameMetadata((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
+	return (
+		aKeys.length === bKeys.length &&
+		aKeys.every(
+			(key) =>
+				Object.hasOwn(b, key) &&
+				sameMetadata(
+					(a as Record<string, unknown>)[key],
+					(b as Record<string, unknown>)[key],
+				),
+		)
+	);
 }

@@ -1,4 +1,4 @@
-// Type-checked by `npm run typecheck`, never run. Each @ts-expect-error fails
+// Type-checked by `bun run typecheck`, never run. Each @ts-expect-error fails
 // the typecheck if the line below it starts compiling, which would mean a
 // required option became optional.
 import { Migration, type Profile } from "../../index.js";

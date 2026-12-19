@@ -1,5 +1,5 @@
 import { ArgiaError } from "./errors.js";
-import { phases, route, type Phase, type Side } from "./route.js";
+import { type Phase, phases, route, type Side } from "./route.js";
 
 export interface Document<M> {
 	readonly id: string;
@@ -97,27 +97,27 @@ export interface Profile<M, F = unknown> {
 
 export type MigrationEvent<M = unknown> =
 	| {
-		readonly type: "shadow_write_failed";
-		readonly operation: "write" | "delete";
-		readonly profile: string;
-		readonly ids: readonly string[];
-		readonly error: unknown;
-	}
+			readonly type: "shadow_write_failed";
+			readonly operation: "write" | "delete";
+			readonly profile: string;
+			readonly ids: readonly string[];
+			readonly error: unknown;
+	  }
 	| {
-		readonly type: "shadow_query_failed";
-		readonly profile: string;
-		readonly text: string;
-		readonly error: unknown;
-	}
+			readonly type: "shadow_query_failed";
+			readonly profile: string;
+			readonly text: string;
+			readonly error: unknown;
+	  }
 	| {
-		readonly type: "compare";
-		readonly text: string;
-		readonly k: number;
-		/** Hits returned by the `from` profile, best first. */
-		readonly from: readonly Hit<M>[];
-		/** Hits returned by the `to` profile, best first. Scores from two models are not on one scale. */
-		readonly to: readonly Hit<M>[];
-	};
+			readonly type: "compare";
+			readonly text: string;
+			readonly k: number;
+			/** Hits returned by the `from` profile, best first. */
+			readonly from: readonly Hit<M>[];
+			/** Hits returned by the `to` profile, best first. Scores from two models are not on one scale. */
+			readonly to: readonly Hit<M>[];
+	  };
 
 export interface MigrationOptions<M, F = unknown> {
 	/** The model and store you are moving away from. */
@@ -200,23 +200,45 @@ export class Migration<M = unknown, F = unknown> {
 		checkProfile(options.from, "from");
 		checkProfile(options.to, "to");
 		if (options.from.name === options.to.name) {
-			throw new ArgiaError("invalid_options", `both profiles are named "${options.from.name}"; give them different names`);
+			throw new ArgiaError(
+				"invalid_options",
+				`both profiles are named "${options.from.name}"; give them different names`,
+			);
 		}
 		if (options.from.store === options.to.store) {
-			throw new ArgiaError("invalid_options", "both profiles use the same store object; each model needs its own store or collection");
+			throw new ArgiaError(
+				"invalid_options",
+				"both profiles use the same store object; each model needs its own store or collection",
+			);
 		}
 		checkPhase(options.phase);
 		if (options.shadowWriteFailure !== "throw" && options.shadowWriteFailure !== "report") {
-			throw new ArgiaError("invalid_options", "shadowWriteFailure is required; pass \"throw\" or \"report\"");
+			throw new ArgiaError(
+				"invalid_options",
+				'shadowWriteFailure is required; pass "throw" or "report"',
+			);
 		}
-		if (options.writeOrder !== undefined && options.writeOrder !== "sequential" && options.writeOrder !== "parallel") {
-			throw new ArgiaError("invalid_options", `writeOrder must be "sequential" or "parallel" (got ${String(options.writeOrder)})`);
+		if (
+			options.writeOrder !== undefined &&
+			options.writeOrder !== "sequential" &&
+			options.writeOrder !== "parallel"
+		) {
+			throw new ArgiaError(
+				"invalid_options",
+				`writeOrder must be "sequential" or "parallel" (got ${String(options.writeOrder)})`,
+			);
 		}
 		if (options.redactText !== undefined && typeof options.redactText !== "function") {
 			throw new ArgiaError("invalid_options", "redactText must be a function");
 		}
-		if (typeof options.compareRate !== "number" || !(options.compareRate >= 0 && options.compareRate <= 1)) {
-			throw new ArgiaError("invalid_options", `compareRate is required and must be between 0 and 1 (got ${String(options.compareRate)}); pass 1 to compare every query`);
+		if (
+			typeof options.compareRate !== "number" ||
+			!(options.compareRate >= 0 && options.compareRate <= 1)
+		) {
+			throw new ArgiaError(
+				"invalid_options",
+				`compareRate is required and must be between 0 and 1 (got ${String(options.compareRate)}); pass 1 to compare every query`,
+			);
 		}
 		if (options.onEvent !== undefined && typeof options.onEvent !== "function") {
 			throw new ArgiaError("invalid_options", "onEvent must be a function");
@@ -257,7 +279,13 @@ export class Migration<M = unknown, F = unknown> {
 		if (documents.length === 0) {
 			return;
 		}
-		await this.#inOrder("write", plan.read, plan.writes, documents.map((document) => document.id), (profile) => upsert(profile, documents));
+		await this.#inOrder(
+			"write",
+			plan.read,
+			plan.writes,
+			documents.map((document) => document.id),
+			(profile) => upsert(profile, documents),
+		);
 	}
 
 	/**
@@ -281,7 +309,13 @@ export class Migration<M = unknown, F = unknown> {
 		if (deletions.length === 0) {
 			return;
 		}
-		await this.#inOrder("delete", plan.read, plan.writes, deletions.map((deletion) => deletion.id), (profile) => profile.store.delete([...deletions]));
+		await this.#inOrder(
+			"delete",
+			plan.read,
+			plan.writes,
+			deletions.map((deletion) => deletion.id),
+			(profile) => profile.store.delete([...deletions]),
+		);
 	}
 
 	/**
@@ -300,15 +334,32 @@ export class Migration<M = unknown, F = unknown> {
 			return search(reader, text, k, filter);
 		}
 		const other = this.#profile(plan.read === "from" ? "to" : "from");
-		const [primary, shadow] = await Promise.allSettled([search(reader, text, k, filter), search(other, text, k, filter)]);
+		const [primary, shadow] = await Promise.allSettled([
+			search(reader, text, k, filter),
+			search(other, text, k, filter),
+		]);
 		if (primary.status === "rejected") {
 			throw primary.reason;
 		}
 		if (shadow.status === "rejected") {
-			this.#emitWithText(text, (shown) => ({ type: "shadow_query_failed", profile: other.name, text: shown, error: shadow.reason }));
+			this.#emitWithText(text, (shown) => ({
+				type: "shadow_query_failed",
+				profile: other.name,
+				text: shown,
+				error: shadow.reason,
+			}));
 		} else {
-			const [fromHits, toHits] = plan.read === "from" ? [primary.value, shadow.value] : [shadow.value, primary.value];
-			this.#emitWithText(text, (shown) => ({ type: "compare", text: shown, k, from: fromHits, to: toHits }));
+			const [fromHits, toHits] =
+				plan.read === "from"
+					? [primary.value, shadow.value]
+					: [shadow.value, primary.value];
+			this.#emitWithText(text, (shown) => ({
+				type: "compare",
+				text: shown,
+				k,
+				from: fromHits,
+				to: toHits,
+			}));
 		}
 		return primary.value;
 	}
@@ -327,16 +378,26 @@ export class Migration<M = unknown, F = unknown> {
 	 * writes, so drift there is expected.
 	 */
 	async diff(ids: readonly string[]): Promise<Drift[]> {
-		checkEntries(ids.map((id) => ({ id, version: 0 })), "diff");
+		checkEntries(
+			ids.map((id) => ({ id, version: 0 })),
+			"diff",
+		);
 		for (const profile of [this.#from, this.#to]) {
 			if (typeof profile.store.versions !== "function") {
-				throw new ArgiaError("unsupported_store", `profile "${profile.name}" store has no versions method; diff needs it on both stores`, { profile: profile.name });
+				throw new ArgiaError(
+					"unsupported_store",
+					`profile "${profile.name}" store has no versions method; diff needs it on both stores`,
+					{ profile: profile.name },
+				);
 			}
 		}
 		if (ids.length === 0) {
 			return [];
 		}
-		const [fromVersions, toVersions] = await Promise.all([versions(this.#from, ids), versions(this.#to, ids)]);
+		const [fromVersions, toVersions] = await Promise.all([
+			versions(this.#from, ids),
+			versions(this.#to, ids),
+		]);
 		const drift: Drift[] = [];
 		ids.forEach((id, i) => {
 			const from = fromVersions[i] as StoredVersion | null;
@@ -348,13 +409,28 @@ export class Migration<M = unknown, F = unknown> {
 		return drift;
 	}
 
-	async #inOrder(operation: "write" | "delete", read: Side, sides: readonly Side[], ids: readonly string[], run: (profile: Profile<M, F>) => Promise<void>): Promise<void> {
+	async #inOrder(
+		operation: "write" | "delete",
+		read: Side,
+		sides: readonly Side[],
+		ids: readonly string[],
+		run: (profile: Profile<M, F>) => Promise<void>,
+	): Promise<void> {
 		const shadows = sides.filter((side) => side !== read).map((side) => this.#profile(side));
 		const fail = (profile: Profile<M, F>, error: unknown): void => {
-			this.#emit({ type: "shadow_write_failed", operation, profile: profile.name, ids: [...ids], error });
+			this.#emit({
+				type: "shadow_write_failed",
+				operation,
+				profile: profile.name,
+				ids: [...ids],
+				error,
+			});
 		};
 		if (this.#writeOrder === "parallel") {
-			const [primary, ...rest] = await Promise.allSettled([sides.includes(read) ? run(this.#profile(read)) : Promise.resolve(), ...shadows.map(run)]);
+			const [primary, ...rest] = await Promise.allSettled([
+				sides.includes(read) ? run(this.#profile(read)) : Promise.resolve(),
+				...shadows.map(run),
+			]);
 			// Every shadow failure is reported, even when the read side's failure is the one thrown.
 			let rethrow: { error: unknown } | undefined;
 			rest.forEach((result, i) => {
@@ -402,7 +478,10 @@ export class Migration<M = unknown, F = unknown> {
 	#sampled(): boolean {
 		const draw = this.#random();
 		if (typeof draw !== "number" || !(draw >= 0 && draw < 1)) {
-			throw new ArgiaError("invalid_options", `random must return a number in [0, 1) (got ${String(draw)})`);
+			throw new ArgiaError(
+				"invalid_options",
+				`random must return a number in [0, 1) (got ${String(draw)})`,
+			);
 		}
 		return draw < this.#compareRate;
 	}
@@ -429,73 +508,153 @@ export class Migration<M = unknown, F = unknown> {
 }
 
 // One id twice in a call would leave the outcome to the store's batch order, so it is refused for deletes as well as writes.
-function checkEntries(entries: readonly { readonly id: string; readonly version: number }[], operation: "write" | "delete" | "diff"): void {
+function checkEntries(
+	entries: readonly { readonly id: string; readonly version: number }[],
+	operation: "write" | "delete" | "diff",
+): void {
 	const seen = new Set<string>();
 	for (const entry of entries) {
 		if (typeof entry.id !== "string" || entry.id === "") {
-			throw new ArgiaError("invalid_id", "document ids must be non-empty strings", { documentId: String(entry.id) });
+			throw new ArgiaError("invalid_id", "document ids must be non-empty strings", {
+				documentId: String(entry.id),
+			});
 		}
 		if (seen.has(entry.id)) {
-			throw new ArgiaError("duplicate_id", `document "${entry.id}" appears twice in one ${operation}`, { documentId: entry.id });
+			throw new ArgiaError(
+				"duplicate_id",
+				`document "${entry.id}" appears twice in one ${operation}`,
+				{ documentId: entry.id },
+			);
 		}
-		if (typeof entry.version !== "number" || !Number.isFinite(entry.version) || entry.version < 0) {
-			throw new ArgiaError("invalid_version", `document "${entry.id}" needs a finite, non-negative version (got ${String(entry.version)})`, { documentId: entry.id });
+		if (
+			typeof entry.version !== "number" ||
+			!Number.isFinite(entry.version) ||
+			entry.version < 0
+		) {
+			throw new ArgiaError(
+				"invalid_version",
+				`document "${entry.id}" needs a finite, non-negative version (got ${String(entry.version)})`,
+				{ documentId: entry.id },
+			);
 		}
 		seen.add(entry.id);
 	}
 }
 
-async function upsert<M, F>(profile: Profile<M, F>, documents: readonly Document<M>[]): Promise<void> {
-	const vectors = await embed(profile, documents.map((document) => document.text));
+async function upsert<M, F>(
+	profile: Profile<M, F>,
+	documents: readonly Document<M>[],
+): Promise<void> {
+	const vectors = await embed(
+		profile,
+		documents.map((document) => document.text),
+	);
 	// Only the documented fields reach the store, so an adapter cannot come to depend on extras a caller happened to pass.
-	await profile.store.upsert(documents.map(({ id, version, text, metadata }, i) =>
-		(metadata === undefined ? { id, version, text, vector: vectors[i] as number[] } : { id, version, text, metadata, vector: vectors[i] as number[] })));
+	await profile.store.upsert(
+		documents.map(({ id, version, text, metadata }, i) =>
+			metadata === undefined
+				? { id, version, text, vector: vectors[i] as number[] }
+				: { id, version, text, metadata, vector: vectors[i] as number[] },
+		),
+	);
 }
 
 async function embed<M, F>(profile: Profile<M, F>, texts: string[]): Promise<number[][]> {
 	const vectors = await profile.embed(texts);
 	if (!Array.isArray(vectors) || vectors.length !== texts.length) {
 		const got = Array.isArray(vectors) ? vectors.length : 0;
-		throw new ArgiaError("embedding_count_mismatch", `profile "${profile.name}" returned ${got} embeddings for ${texts.length} texts`, { profile: profile.name });
+		throw new ArgiaError(
+			"embedding_count_mismatch",
+			`profile "${profile.name}" returned ${got} embeddings for ${texts.length} texts`,
+			{ profile: profile.name },
+		);
 	}
 	for (const vector of vectors) {
 		if (!Array.isArray(vector) || vector.length !== profile.dimensions) {
 			const got = Array.isArray(vector) ? vector.length : 0;
-			throw new ArgiaError("embedding_dimension_mismatch", `profile "${profile.name}" returned a vector of length ${got}; its dimensions are ${profile.dimensions}`, { profile: profile.name });
+			throw new ArgiaError(
+				"embedding_dimension_mismatch",
+				`profile "${profile.name}" returned a vector of length ${got}; its dimensions are ${profile.dimensions}`,
+				{ profile: profile.name },
+			);
 		}
 		if (!vector.every(Number.isFinite)) {
-			throw new ArgiaError("embedding_not_finite", `profile "${profile.name}" returned a vector containing NaN or Infinity`, { profile: profile.name });
+			throw new ArgiaError(
+				"embedding_not_finite",
+				`profile "${profile.name}" returned a vector containing NaN or Infinity`,
+				{ profile: profile.name },
+			);
 		}
 	}
 	return vectors;
 }
 
-async function versions<M, F>(profile: Profile<M, F>, ids: readonly string[]): Promise<(StoredVersion | null)[]> {
-	const result: unknown = await (profile.store.versions as NonNullable<VectorStore<M, F>["versions"]>)([...ids]);
+async function versions<M, F>(
+	profile: Profile<M, F>,
+	ids: readonly string[],
+): Promise<(StoredVersion | null)[]> {
+	const result: unknown = await (
+		profile.store.versions as NonNullable<VectorStore<M, F>["versions"]>
+	)([...ids]);
 	if (!Array.isArray(result) || result.length !== ids.length) {
 		const got = Array.isArray(result) ? `${result.length} entries` : typeof result;
-		throw new ArgiaError("invalid_store_result", `profile "${profile.name}" store returned ${got} from versions for ${ids.length} ids`, { profile: profile.name });
+		throw new ArgiaError(
+			"invalid_store_result",
+			`profile "${profile.name}" store returned ${got} from versions for ${ids.length} ids`,
+			{ profile: profile.name },
+		);
 	}
 	for (const entry of result as Partial<StoredVersion>[] | null[]) {
-		if (entry !== null && (typeof entry?.version !== "number" || !Number.isFinite(entry.version) || typeof entry.deleted !== "boolean")) {
-			throw new ArgiaError("invalid_store_result", `profile "${profile.name}" store returned a versions entry that is neither null nor { version, deleted }: ${JSON.stringify(entry)}`, { profile: profile.name });
+		if (
+			entry !== null &&
+			(typeof entry?.version !== "number" ||
+				!Number.isFinite(entry.version) ||
+				typeof entry.deleted !== "boolean")
+		) {
+			throw new ArgiaError(
+				"invalid_store_result",
+				`profile "${profile.name}" store returned a versions entry that is neither null nor { version, deleted }: ${JSON.stringify(entry)}`,
+				{ profile: profile.name },
+			);
 		}
 	}
 	return result as (StoredVersion | null)[];
 }
 
-async function search<M, F>(profile: Profile<M, F>, text: string, k: number, filter: F | undefined): Promise<Hit<M>[]> {
+async function search<M, F>(
+	profile: Profile<M, F>,
+	text: string,
+	k: number,
+	filter: F | undefined,
+): Promise<Hit<M>[]> {
 	const [vector] = await embed(profile, [text]);
 	const hits: unknown = await profile.store.query(vector as number[], k, filter);
 	if (!Array.isArray(hits)) {
-		throw new ArgiaError("invalid_store_result", `profile "${profile.name}" store returned ${typeof hits} from query; expected an array of hits`, { profile: profile.name });
+		throw new ArgiaError(
+			"invalid_store_result",
+			`profile "${profile.name}" store returned ${typeof hits} from query; expected an array of hits`,
+			{ profile: profile.name },
+		);
 	}
 	if (hits.length > k) {
-		throw new ArgiaError("invalid_store_result", `profile "${profile.name}" store returned ${hits.length} hits for k = ${k}`, { profile: profile.name });
+		throw new ArgiaError(
+			"invalid_store_result",
+			`profile "${profile.name}" store returned ${hits.length} hits for k = ${k}`,
+			{ profile: profile.name },
+		);
 	}
 	for (const hit of hits as Partial<Hit<M>>[]) {
-		if (typeof hit?.id !== "string" || hit.id === "" || typeof hit.score !== "number" || !Number.isFinite(hit.score)) {
-			throw new ArgiaError("invalid_store_result", `profile "${profile.name}" store returned a hit without a non-empty string id and a finite score: ${JSON.stringify(hit)}`, { profile: profile.name });
+		if (
+			typeof hit?.id !== "string" ||
+			hit.id === "" ||
+			typeof hit.score !== "number" ||
+			!Number.isFinite(hit.score)
+		) {
+			throw new ArgiaError(
+				"invalid_store_result",
+				`profile "${profile.name}" store returned a hit without a non-empty string id and a finite score: ${JSON.stringify(hit)}`,
+				{ profile: profile.name },
+			);
 		}
 	}
 	return hits as Hit<M>[];
@@ -503,26 +662,43 @@ async function search<M, F>(profile: Profile<M, F>, text: string, k: number, fil
 
 function checkProfile<M, F>(profile: Profile<M, F>, label: Side): void {
 	if (typeof profile !== "object" || profile === null) {
-		throw new ArgiaError("invalid_options", `${label} is required; pass the profile you are migrating ${label}`);
+		throw new ArgiaError(
+			"invalid_options",
+			`${label} is required; pass the profile you are migrating ${label}`,
+		);
 	}
 	if (typeof profile.name !== "string" || profile.name === "") {
 		throw new ArgiaError("invalid_options", `${label}.name must be a non-empty string`);
 	}
 	if (!Number.isInteger(profile.dimensions) || profile.dimensions < 1) {
-		throw new ArgiaError("invalid_options", `${label}.dimensions must be a positive integer (got ${String(profile.dimensions)})`);
+		throw new ArgiaError(
+			"invalid_options",
+			`${label}.dimensions must be a positive integer (got ${String(profile.dimensions)})`,
+		);
 	}
 	if (typeof profile.embed !== "function") {
 		throw new ArgiaError("invalid_options", `${label}.embed must be a function`);
 	}
 	const store = profile.store;
-	if (typeof store !== "object" || store === null
-		|| typeof store.upsert !== "function" || typeof store.query !== "function" || typeof store.delete !== "function") {
-		throw new ArgiaError("invalid_options", `${label}.store must have upsert, query and delete methods`);
+	if (
+		typeof store !== "object" ||
+		store === null ||
+		typeof store.upsert !== "function" ||
+		typeof store.query !== "function" ||
+		typeof store.delete !== "function"
+	) {
+		throw new ArgiaError(
+			"invalid_options",
+			`${label}.store must have upsert, query and delete methods`,
+		);
 	}
 }
 
 function checkPhase(phase: Phase): void {
 	if (!phases.includes(phase)) {
-		throw new ArgiaError("invalid_phase", `unknown phase "${String(phase)}"; use one of ${phases.join(", ")}`);
+		throw new ArgiaError(
+			"invalid_phase",
+			`unknown phase "${String(phase)}"; use one of ${phases.join(", ")}`,
+		);
 	}
 }

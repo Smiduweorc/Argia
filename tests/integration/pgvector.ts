@@ -10,7 +10,11 @@ export type Filter = { source?: string };
 const literal = (vector: number[]): string => `[${vector.join(",")}]`;
 
 // `table` comes from test code, never from input, so it is interpolated; every value goes through a parameter.
-export async function pgvectorStore(pool: pg.Pool, table: string, dimensions: number): Promise<VectorStore<Meta, Filter>> {
+export async function pgvectorStore(
+	pool: pg.Pool,
+	table: string,
+	dimensions: number,
+): Promise<VectorStore<Meta, Filter>> {
 	await pool.query("CREATE EXTENSION IF NOT EXISTS vector");
 	await pool.query(`CREATE TABLE IF NOT EXISTS ${table} (
 		id text PRIMARY KEY,
@@ -35,7 +39,9 @@ export async function pgvectorStore(pool: pg.Pool, table: string, dimensions: nu
 					points.map((p) => p.id),
 					points.map((p) => p.version),
 					points.map((p) => p.text),
-					points.map((p) => (p.metadata === undefined ? null : JSON.stringify(p.metadata))),
+					points.map((p) =>
+						p.metadata === undefined ? null : JSON.stringify(p.metadata),
+					),
 					points.map((p) => literal(p.vector)),
 				],
 			);
@@ -49,7 +55,11 @@ export async function pgvectorStore(pool: pg.Pool, table: string, dimensions: nu
 				LIMIT $2`,
 				[literal(vector), k, filter?.source ?? null],
 			);
-			return rows.map((row) => (row.metadata === null ? { id: row.id, score: row.score } : { id: row.id, score: row.score, metadata: row.metadata }));
+			return rows.map((row) =>
+				row.metadata === null
+					? { id: row.id, score: row.score }
+					: { id: row.id, score: row.score, metadata: row.metadata },
+			);
 		},
 		async delete(deletions: Deletion[]): Promise<void> {
 			// A tombstone row: the same version rule then stops an older upsert from bringing it back.
@@ -71,7 +81,11 @@ export async function pgvectorStore(pool: pg.Pool, table: string, dimensions: nu
 				ORDER BY asked.n`,
 				[ids],
 			);
-			return rows.map((row) => (row.version === null ? null : { version: row.version, deleted: row.deleted === true }));
+			return rows.map((row) =>
+				row.version === null
+					? null
+					: { version: row.version, deleted: row.deleted === true },
+			);
 		},
 	};
 }

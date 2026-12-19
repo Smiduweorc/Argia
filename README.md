@@ -8,7 +8,7 @@ that holds its vectors. Writes go to both (until the last phase), reads go to
 whichever one the current phase says, and you move the phase forward or back
 with `setPhase`.
 
-No runtime dependencies. ESM only. Node 24+ (CI runs 24 and 26 on Linux,
+No runtime dependencies. ESM only. Node 26+ (CI runs Node 26 on Linux,
 macOS and Windows).
 
 ## Quick start
@@ -304,3 +304,10 @@ Argia are the dancer damselflies. They spend their larval life underwater and
 their adult life in the air, and the move from one to the other happens in the
 final molt, on a reed stem. The old skin stays clinging to the reed for a
 while afterwards, which is the `to` phase.
+
+## TypeScript 7
+
+`tsc` is TypeScript 7 (the native compiler), installed as `typescript7`. The
+`typescript` name points at `@typescript/typescript6` because TypeDoc still
+loads the TypeScript 6 JavaScript API, which TypeScript 7 does not ship. Drop
+the alias once TypeDoc supports TypeScript 7.

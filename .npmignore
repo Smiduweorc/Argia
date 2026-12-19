@@ -6,7 +6,7 @@
 /conformance.ts
 /docs
 node_modules
-eslint*
+biome.jsonc
 tsconfig.json
 typedoc.json
 cliff.toml

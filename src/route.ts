@@ -29,13 +29,13 @@ export interface Route {
  */
 export function route(phase: Phase): Route {
 	switch (phase) {
-	case "from":
-		return { read: "from", writes: ["from", "to"], compare: false };
-	case "compare":
-		return { read: "from", writes: ["from", "to"], compare: true };
-	case "to":
-		return { read: "to", writes: ["from", "to"], compare: false };
-	case "to-only":
-		return { read: "to", writes: ["to"], compare: false };
+		case "from":
+			return { read: "from", writes: ["from", "to"], compare: false };
+		case "compare":
+			return { read: "from", writes: ["from", "to"], compare: true };
+		case "to":
+			return { read: "to", writes: ["from", "to"], compare: false };
+		case "to-only":
+			return { read: "to", writes: ["to"], compare: false };
 	}
 }
