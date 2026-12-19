@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0] - 2026-12-19
+
+### Miscellaneous Tasks
+
+- Pin github actions to commit shas
+
+### Styling
+
+- Restore tab indentation in package.json
+
 ## [0.3.1] - 2026-11-22
 
 ### Miscellaneous Tasks
