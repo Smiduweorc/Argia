@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { ArgiaError, Migration, type Deletion, type Phase, type Point, type Profile, type VectorStore } from "../index.js";
 import { checkVectorStore } from "../conformance.js";

@@ -57,7 +57,7 @@
 		"@types/node": "^26.6.12",
 		"@types/pg": "^8.23.1",
 		"eslint": "^10.17.0",
-		"fast-check": "^4.11.1",
+		"fast-check": "^5.0.1",
 		"git-cliff": "^2.14.2",
 		"lefthook": "^2.3.3",
 		"pg": "^8.23.1",
