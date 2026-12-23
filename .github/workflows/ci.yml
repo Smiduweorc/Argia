@@ -77,7 +77,7 @@ jobs:
 
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: pgvector/pgvector:pg19
         env:
           POSTGRES_PASSWORD: argia
         ports:
