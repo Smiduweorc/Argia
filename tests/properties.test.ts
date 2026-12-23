@@ -62,8 +62,8 @@ function profile(name: string): Profile<unknown> & { store: ReturnType<typeof st
 	return { name, dimensions: 2, embed: async (texts) => texts.map(() => [1, 0]), store: store() };
 }
 
-test("every phase reads from a side it also writes to, and only to-only leaves the old side", () => {
-	fc.assert(
+test("every phase reads from a side it also writes to, and only to-only leaves the old side", async () => {
+	await fc.assert(
 		fc.property(fc.constantFrom(...phases), (phase) => {
 			const plan = route(phase);
 			assert.ok(plan.writes.includes(plan.read));
