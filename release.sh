@@ -38,14 +38,14 @@ fi
 
 echo "Preparing $tag..."
 
-# This script owns the commit and tag, so npm must not create its own.
-npm version "$version" --no-git-tag-version --allow-same-version >/dev/null
+# This script owns the commit and tag, so bun must not create its own.
+bun pm version "$version" --no-git-tag-version --allow-same-version >/dev/null
 
 bunx git-cliff --config cliff.toml --tag "$tag" --output CHANGELOG.md
 
 git add package.json CHANGELOG.md
-if [ -f package-lock.json ]; then
-	git add package-lock.json
+if [ -f bun.lock ]; then
+	git add bun.lock
 fi
 git commit -m "chore(release): prepare for $tag"
 
@@ -62,4 +62,7 @@ changelog="$(bunx git-cliff --config cliff.toml --unreleased --strip all)"
 git tag -a "$tag" -m "Release $tag" -m "$changelog"
 
 echo "Tagged $tag. Push with: git push && git push --tags"
-echo "Then stage it: gh workflow run publish.yml -f tag=$tag, and approve on npmjs.com with 2FA"
+# The template ships publish.yml commented out, so look for a live trigger.
+if grep -qs '^on:' .github/workflows/publish.yml; then
+	echo "Then stage it: gh workflow run publish.yml -f tag=$tag, and approve on npmjs.com with 2FA"
+fi
